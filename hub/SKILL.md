@@ -17,11 +17,9 @@ It is a Windows tool: PowerShell 7, PowerPoint, Microsoft Edge and OBS Studio. R
 
 ## Get the kit
 
-This skill is instructions plus a small tool. The tool (PowerShell scripts, the prompter page and the voice matcher) is in the open-source repository, because a skills hub does not host scripts:
+This skill is instructions plus a small open-source tool. The tool (PowerShell scripts, the prompter page and the voice matcher) lives in the `beats-prompter` repository on GitHub, owned by GuillaumeCodes, because a skills hub does not host scripts. Clone that repository and work in its `skills/beats-prompter` folder; every `kit` path below is relative to that folder.
 
-- Repository: https://github.com/GuillaumeCodes/beats-prompter (MIT licence)
-- Clone it, then work in `skills/beats-prompter`. Every `kit\...` path below is relative to that folder.
-- The attached files (`talk-format.md`, `customizing.md`, `voice-following.md`, `troubleshooting.md`, `talk.schema.json`, `config.example.json`, `talk.example.json`, `README.md`) are the same documents that ship in the repository.
+The attached files (`talk-format.md`, `customizing.md`, `voice-following.md`, `troubleshooting.md`, `talk.schema.json`, `config.example.json`, `talk.example.json`, `README.md`) are the same documents that ship in the repository. `README.md` has the exact clone command.
 
 ## When to use this skill
 
@@ -31,9 +29,9 @@ This skill is instructions plus a small tool. The tool (PowerShell scripts, the 
 
 ## Guardrails (read first)
 
-- **Ask before changing the machine.** `Setup`, `Prep` and `Finish` install or configure OBS, flip a Windows notification setting (restored by `Finish`), open and move windows, and start a helper process. `Import`, `Build` and `Check` only read the deck and write `talk.json` and `prompter\talk.js`.
+- **Ask before changing the machine.** `Setup`, `Prep` and `Finish` install or configure OBS, flip a Windows notification setting (restored by `Finish`), open and move windows, and start a helper process. `Import`, `Build` and `Check` only read the deck and write `talk.json` and the generated prompter data file.
 - **Voice following uses Microsoft's online speech service.** While the prompter is listening, Edge sends microphone audio to it. For a talk whose content must not leave the device, tell the user to press **F** to switch to timed or manual mode, or use beats only.
-- **Keep private files private.** Never commit or share `config.json`, `talk.json`, `prompter\talk.js`, `prompter\obs.js` (it holds the OBS WebSocket password), `.state\`, recordings or take logs. The repository's `.gitignore` already excludes them.
+- **Keep private files private.** Never commit or share `config.json`, `talk.json`, the generated prompter data file, the OBS connection file (it holds the OBS WebSocket password), the kit's state folder, recordings or take logs. The repository's `.gitignore` already excludes them.
 - **Speaker notes can be confidential.** `Import` copies them into `talk.json` on the local disk only. Do not paste them anywhere else without asking.
 
 ## Workflow
@@ -41,10 +39,10 @@ This skill is instructions plus a small tool. The tool (PowerShell scripts, the 
 Run commands from the skill folder. Replace the paths with the user's.
 
 1. **Gather the facts.** Deck path, talk length (the cap), whether each slide is scripted or just cued, whether there is a live demo, which screen the camera is on, and whether they record with OBS or only want the prompter.
-2. **Create the config.** Copy `kit\config.example.json` to `kit\config.json` and set `deckPath`. Set `demo.urls` only if there is a live demo. Set `devices.cameraContains` and `devices.micContains` to part of the device names.
+2. **Create the config.** Copy `kit/config.example.json` to `kit/config.json` and set `deckPath`. Set `demo.urls` only if there is a live demo. Set `devices.cameraContains` and `devices.micContains` to part of the device names.
 3. **Import the deck.**
    ```powershell
-   pwsh -NoProfile -ExecutionPolicy Bypass -File .\kit\kit.ps1 -Action Import -Deck "C:\path\my-talk.pptx"
+   pwsh -NoProfile -ExecutionPolicy Bypass -File .\kit\kit.ps1 -Action Import -Deck "my-talk.pptx"
    ```
    Speaker notes become `say` (the script). Slides without notes get their on-slide bullets as `beats`. A line such as `Target duration: 40 seconds.` in the notes sets that slide's `seconds`.
 4. **Edit `kit\talk.json` with the user.** See `references/talk-format.md`. Tighten each script so it reads the way the person talks, add `[pause N]` where silence helps, add `cue` (delivery notes), and add a `demo` storyboard if needed.
@@ -54,7 +52,7 @@ Run commands from the skill folder. Replace the paths with the user's.
    ```
    It prints each slide's target, the total, and warnings (slide count differs from the deck, plan over the cap, slide with nothing to show). Adjust until it fits.
 6. **Rehearse without recording.** `-Action Prompter` opens only the prompter. Press **M** for a mic test and read the first line: the words should turn teal as they are said. **F** cycles voice, timed and manual. Arrow keys step lines.
-7. **One-time recording setup (ask first).** `-Action Setup` installs and configures OBS (profile, scene, camera, mic, MP4 output) and stores a generated WebSocket password in `.state` and `prompter\obs.js`. `-Action Test` records six seconds and plays them back.
+7. **One-time recording setup (ask first).** `-Action Setup` installs and configures OBS (profile, scene, camera, mic, MP4 output) and stores a generated WebSocket password in local files that are git-ignored. `-Action Test` records six seconds and plays them back.
 8. **Record.** `-Action Prep` starts quiet mode, OBS, the demo browser (if any), the slideshow and the prompter, and the slide sync. **Ctrl+Alt+T** starts the take (timer and recording), **Ctrl+Alt+S** twice stops it and saves the take log, **Ctrl+Alt+P** is a silent countdown, **Ctrl+Alt+D** shows the demo storyboard. `-Action Finish` restores notifications and opens the recordings folder.
 
 ## Customizing to any presentation
