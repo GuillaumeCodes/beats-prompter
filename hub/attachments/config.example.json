@@ -1,0 +1,36 @@
+{
+  "deckPath": "C:\\Users\\you\\Documents\\my-talk.pptx",
+  "talkPath": "talk.json",
+  "demo": {
+    "urls": [],
+    "scale": 1.5,
+    "profileDir": "%LOCALAPPDATA%\\BeatsPrompter\\demo-profile"
+  },
+  "stage": {
+    "screen": 1,
+    "slidesSide": "right"
+  },
+  "prompter": {
+    "screen": 1,
+    "widthPercent": 40,
+    "heightPercent": 70,
+    "profileDir": "%LOCALAPPDATA%\\BeatsPrompter\\prompter-profile"
+  },
+  "devices": {
+    "cameraContains": "",
+    "micContains": ""
+  },
+  "camera": {
+    "backgroundBlur": false,
+    "blurStrength": 30
+  },
+  "obs": {
+    "profile": "BeatsPrompter",
+    "collection": "BeatsPrompter",
+    "recordDir": "%USERPROFILE%\\Videos\\BeatsPrompter",
+    "outputWidth": 1920,
+    "outputHeight": 1080,
+    "fps": 30
+  },
+  "obsPath": ""
+}

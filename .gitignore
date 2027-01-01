@@ -1,0 +1,13 @@
+# Personal configuration and generated files
+skills/beats-prompter/kit/config.json
+skills/beats-prompter/kit/talk.json
+skills/beats-prompter/kit/prompter/talk.js
+skills/beats-prompter/kit/prompter/obs.js
+skills/beats-prompter/kit/.state/
+# Take logs and recordings
+*.csv
+*.mp4
+*.mkv
+# Local scratch
+*.local.json
+node_modules/

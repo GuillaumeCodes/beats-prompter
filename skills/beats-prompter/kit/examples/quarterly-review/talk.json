@@ -1,0 +1,62 @@
+{
+  "$schema": "../../talk.schema.json",
+  "title": "Quarterly review (example)",
+  "capMinutes": 10,
+  "wordsPerMinute": 145,
+  "includeDemo": true,
+  "slides": [
+    {
+      "name": "Welcome",
+      "goal": "Warm start. Say who you are and what the next ten minutes give them.",
+      "cue": "Smile and look at the lens.",
+      "handoff": "First, the headline.",
+      "say": "Hi everyone, and thanks for making time. I'm going to walk you through how the quarter went, what we learned, and what we're changing. It should take about ten minutes."
+    },
+    {
+      "name": "The headline",
+      "goal": "Give the answer first, then the evidence.",
+      "cue": "Pause a full second after the number.",
+      "pause": 2,
+      "say": "Here's the headline. Adoption is up, and support volume is down. [pause 2] Two things moved together, and that's the part I want to explain, because it wasn't an accident."
+    },
+    {
+      "name": "What changed",
+      "goal": "Three causes, one sentence each. Unscripted: use your own words.",
+      "cue": "Count them on your fingers.",
+      "beats": [
+        "Onboarding guide rewritten in March",
+        "Weekly office hours started in April",
+        "Error messages rewritten, top ten only",
+        "Each one small; together they compounded"
+      ],
+      "seconds": 45
+    },
+    {
+      "name": "Live walkthrough",
+      "goal": "Show the new onboarding flow end to end.",
+      "cue": "If the demo lags, describe it and move on.",
+      "handoff": "Back to the numbers, then next steps.",
+      "say": "Let me show you the new flow rather than describe it. I'll start from a brand new account, exactly as a customer would.",
+      "demo": {
+        "seconds": 60,
+        "steps": [
+          { "t": "0:00", "do": "Open the sandbox workspace in the demo browser.", "say": "This is a fresh account with nothing configured." },
+          { "t": "0:15", "do": "Click Get started and accept the defaults.", "say": "The guide picks sensible defaults so nobody stares at a blank page." },
+          { "t": "0:40", "do": "Show the finished dashboard.", "say": "Two minutes in, they have something useful on screen." }
+        ],
+        "fallback": "If the sandbox is slow, say so calmly, show the screenshot on the slide and keep going.",
+        "prep": [
+          "Sandbox workspace reset to empty",
+          "Browser zoom readable, bookmarks bar hidden",
+          "Notifications off, chat and email closed"
+        ]
+      }
+    },
+    {
+      "name": "Next steps and thanks",
+      "goal": "Three asks, then stop.",
+      "cue": "Hold the slide for five seconds after the last word.",
+      "say": "So here's what I'd like from you. Try the new flow this week, send me the rough edges, and tell me what to fix first. Thanks for watching, and reach out anytime."
+    }
+  ]
+}

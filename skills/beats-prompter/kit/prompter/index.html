@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talk prompter</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0b1f33; --panel:#12304d; --line:#1f4468; --ink:#f7f5f0; --dim:#8aa0b5; --teal:#2ec4cf; --amber:#f2a93b; --ok:#3ecf8e; --warn:#f2a93b; --bad:#ff6b6b; --fs:34px; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", Calibri, sans-serif; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 22px; padding: 10px 20px; background: #08172a; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .slide { font-size: 22px; font-weight: 700; }
+  .slide small { color: var(--dim); font-weight: 400; margin-right: 8px; }
+  .clock { margin-left: auto; display: flex; gap: 22px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .clock .big { font-size: 30px; font-weight: 700; }
+  .clock .lbl { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-right: 6px; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  #startnudge { color: var(--amber); font-size: 14px; animation: blink 1.4s infinite; }
+  #obsChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  #obsChip.ok { color: var(--ok); border-color: var(--ok); }
+  #obsChip.warn { color: var(--warn); border-color: var(--warn); }
+  #obsChip.rec { color: #fff; background: #b3261e; border-color: #b3261e; font-weight: 700; }
+  #syncChip, #obsChip { white-space: nowrap; }
+  #syncChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
+  #syncChip.ok { color: var(--ok); border-color: var(--ok); }
+  #banner { position: fixed; left: 20px; right: 20px; bottom: 56px; background: var(--panel); border: 1px solid var(--amber); border-radius: 8px; padding: 10px 16px; font-size: 18px; display: none; z-index: 5; }
+  @keyframes blink { 50% { opacity: .35; } }
+  main { flex: 1; overflow: auto; padding: 18px 26px 8px; }
+  .goal { color: var(--teal); font-size: calc(var(--fs) * .52); margin: 0 0 14px; }
+  #script { margin: 0 0 14px; }
+  #script p { margin: 0; border-left: 6px solid transparent; border-radius: 6px; }
+  #script p.ln { font-size: var(--fs); line-height: 1.3; padding: 7px 14px; color: #c9d6e2; }
+  #script p.ln.done { opacity: .32; }
+  #script p.ln.on { background: var(--panel); border-left-color: var(--amber); color: var(--ink); }
+  #script p.ln.on span.said { color: var(--teal); }
+  #script p.pz { font-size: calc(var(--fs) * .6); padding: 6px 14px; color: var(--amber); }
+  #script p.pz.on { background: #3a2a08; border-left-color: var(--amber); }
+  #script p.pz.done { opacity: .32; }
+  #script p.end { font-size: calc(var(--fs) * .7); padding: 8px 14px; color: var(--ok); display: none; }
+  #script p.end.on { display: block; background: #0f2f26; border-left-color: var(--ok); }
+  #followChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  #followChip.ok { color: var(--ok); border-color: var(--ok); }
+  #followChip.warn { color: var(--warn); border-color: var(--warn); }
+  #heard { padding: 4px 20px; background: #08172a; color: var(--dim); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #heard b { color: var(--teal); font-weight: 600; }
+  .cue, .handoff { color: var(--dim); font-size: calc(var(--fs) * .5); margin: 6px 0; }
+  .cue b, .handoff b { color: var(--teal); }
+  section#demo { display: none; }
+  body.demo section#demo { display: block; }
+  body.demo #beatsview { display: none; }
+  #demo h2 { margin: 0 0 10px; font-size: calc(var(--fs) * .8); color: var(--amber); }
+  #demo table { width: 100%; border-collapse: collapse; font-size: calc(var(--fs) * .56); }
+  #demo td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  #demo td.t { color: var(--amber); white-space: nowrap; font-weight: 700; }
+  #demo td.say { color: var(--teal); }
+  #demo ul { font-size: calc(var(--fs) * .5); color: var(--dim); }
+  #demo p.fb { font-size: calc(var(--fs) * .5); color: var(--ink); border-left: 5px solid var(--teal); padding-left: 12px; }
+  footer { padding: 8px 20px; background: #08172a; border-top: 1px solid var(--line); color: var(--dim); font-size: 13px; }
+  footer kbd { background: #16334f; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--ink); font-family: inherit; }
+  #overlay { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(8,23,42,.86); z-index: 10; }
+  #overlay.on { display: flex; }
+  #overlay .n { font-size: 220px; font-weight: 800; color: var(--amber); line-height: 1; }
+  #overlay .m { font-size: 34px; color: var(--ink); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="slide"><small id="slideNo"></small><span id="slideName"></span></div>
+  <div class="clock">
+    <span id="syncChip">Slides not synced</span>
+    <span id="followChip">Follow: starts with the take</span>
+    <span id="obsChip">OBS</span>
+    <span id="startnudge">Press T to start the take</span>
+    <span><span class="lbl">Total</span><span class="big" id="total">0:00</span></span>
+    <span><span class="lbl">This slide</span><span class="big" id="slideClock">0:00</span><span id="slideTarget" style="color:var(--dim)"></span></span>
+    <span><span class="lbl">Plan</span><span id="plan" style="color:var(--dim)"></span></span>
+  </div>
+</header>
+
+<main>
+  <div id="beatsview">
+    <p class="goal" id="goal"></p>
+    <div id="script"></div>
+    <p class="cue" id="cueRow"><b>Delivery:</b> <span id="cue"></span></p>
+    <p class="handoff" id="handoffRow"><b>Hand-off:</b> <span id="handoff"></span></p>
+    <p class="cue" id="pauseRow" hidden><b>P</b> starts a silent <span id="pauseSec"></span>-second countdown on this slide.</p>
+  </div>
+  <section id="demo">
+    <h2>Demo storyboard (about <span id="demoSec"></span> s)</h2>
+    <table id="demoSteps"></table>
+    <p class="fb" id="demoFallback"></p>
+    <ul id="demoPrep"></ul>
+  </section>
+</main>
+
+<div id="heard"></div>
+<footer id="hints">
+  <kbd>→</kbd>/<kbd>PgDn</kbd> next slide &nbsp; <kbd>←</kbd>/<kbd>PgUp</kbd> back (the slideshow leads while it runs) &nbsp; <kbd>↓</kbd>/<kbd>↑</kbd> next/previous line &nbsp;
+  <kbd>F</kbd> follow mode: voice, timed, manual &nbsp; <kbd>M</kbd> mic test &nbsp;
+  <kbd>T</kbd> start take (timer + OBS) / pause timer &nbsp; <kbd>S</kbd><kbd>S</kbd> stop + save &nbsp; <kbd>P</kbd> silent countdown &nbsp; <kbd>D</kbd> demo &nbsp; <kbd>I</kbd> demo in plan &nbsp;
+  <kbd>Ctrl+Alt</kbd>+<kbd>T</kbd>/<kbd>S</kbd>/<kbd>P</kbd>/<kbd>D</kbd> same four, from any window &nbsp;
+  <kbd>L</kbd> save take log &nbsp; <kbd>+</kbd>/<kbd>-</kbd> size &nbsp; <kbd>Shift+R</kbd> reset &nbsp; <kbd>H</kbd> hide this
+</footer>
+
+<div id="overlay"><div class="n" id="pauseNum"></div><div class="m">Stay silent. Look at the lens.</div></div>
+<div id="banner"></div>
+
+<script src="obs.js"></script>
+<script src="talk.js"></script>
+<script src="follow.js"></script>
+<script>
+(function () {
+  // talk.js is generated from talk.json by "kit.ps1 -Action Build" (it also works if you edit talk.js directly).
+  const T = window.TALK || { slides: [] };
+  const WPM = T.wordsPerMinute || 145;
+  const slides = T.slides.map((s, i) => Object.assign({ n: i + 1, name: "Slide " + (i + 1) }, s));
+  const K = { capSeconds: (T.capMinutes || 15) * 60, includeDemo: T.includeDemo !== false };
+  if (T.title) document.title = T.title + " (prompter)";
+  const $ = (id) => document.getElementById(id);
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem("kit." + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("kit." + k, JSON.stringify(v)); } catch (e) { /* storage blocked: ignore */ } },
+  };
+
+  let cur = 0, running = false, finished = false, startedAt = 0, acc = 0, marks = [], pauseTimer = null, pauseDone = null;
+  let includeDemo = store.get("includeDemo", K.includeDemo);
+  let fontPx = store.get("fontPx", 30);
+
+  const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  const elapsed = () => acc + (running ? Date.now() - startedAt : 0);
+  // Seconds for a slide: explicit "seconds", else words of the script at the talk pace plus pauses, else 8 per beat, else 30.
+  function secondsOf(s) {
+    if (typeof s.seconds === "number") return s.seconds;
+    if (s.say) return Math.ceil(s.say.replace(/\[pause\s*\d*\]/gi, " ").split(/\s+/).filter(Boolean).length / (WPM / 60)) + (s.say.match(/\[pause\s*(\d*)\]/gi) || []).reduce((a, m) => a + (parseInt(m.replace(/\D/g, ""), 10) || 2), 0);
+    if (s.beats && s.beats.length) return s.beats.length * 8;
+    return 30;
+  }
+  const targetOf = (s) => secondsOf(s) + (includeDemo && s.demo ? s.demo.seconds : 0);
+  const cumEnd = (i) => { let t = 0; for (let j = 0; j <= i; j++) t += targetOf(slides[j]); return t; };
+  const planTotal = () => cumEnd(slides.length - 1);
+
+  function setFont(px) { fontPx = Math.min(64, Math.max(20, px)); document.documentElement.style.setProperty("--fs", fontPx + "px"); store.set("fontPx", fontPx); }
+
+  function render() {
+    const s = slides[cur];
+    $("slideNo").textContent = s.n + " / " + slides.length;
+    $("slideName").textContent = s.name;
+    $("goal").textContent = s.goal ? "Goal: " + s.goal : "";
+    $("goal").hidden = !s.goal;
+    buildScript();
+    $("cue").textContent = s.cue || "";
+    $("cueRow").hidden = !s.cue;
+    $("handoff").textContent = s.handoff || "";
+    $("handoffRow").hidden = !s.handoff;
+    $("pauseRow").hidden = !s.pause;
+    $("pauseSec").textContent = s.pause || "";
+    $("slideTarget").textContent = " / " + fmt(targetOf(s) * 1000);
+    $("plan").textContent = fmt(planTotal() * 1000) + " of " + fmt(K.capSeconds * 1000) + (includeDemo ? " (demo in)" : " (demo out)");
+    if (s.demo) {
+      $("demoSec").textContent = s.demo.seconds;
+      const t = $("demoSteps"); t.textContent = "";
+      s.demo.steps.forEach((st) => {
+        const tr = document.createElement("tr");
+        [["t", st.t], ["do", st.do], ["say", "\u201C" + st.say + "\u201D"]].forEach((c) => { const td = document.createElement("td"); td.className = c[0]; td.textContent = c[1]; tr.appendChild(td); });
+        t.appendChild(tr);
+      });
+      $("demoFallback").textContent = s.demo.fallback;
+      const pl = $("demoPrep"); pl.textContent = "";
+      s.demo.prep.forEach((p) => { const li = document.createElement("li"); li.textContent = p; pl.appendChild(li); });
+    }
+    if (!s.demo) document.body.classList.remove("demo");
+    tick();
+  }
+
+  function tick() {
+    const e = elapsed();
+    const s = slides[cur];
+    $("total").textContent = fmt(e);
+    const last = marks.length ? marks[marks.length - 1] : null;
+    $("slideClock").textContent = last && last.n === s.n ? fmt(e - last.ms) : "0:00";
+    const over = e / 1000 - cumEnd(cur);
+    const cls = e / 1000 >= K.capSeconds || over > 30 ? "bad" : over > 10 ? "warn" : "ok";
+    $("total").className = "big " + cls;
+    $("startnudge").style.display = running || marks.length ? "none" : "inline";
+  }
+
+  function mark() { marks.push({ n: slides[cur].n, name: slides[cur].name, ms: elapsed() }); }
+
+  function go(i) {
+    i = Math.min(slides.length - 1, Math.max(0, i));
+    if (i === cur) return;
+    cancelPause();
+    document.body.classList.remove("demo");
+    cur = i;
+    resetScriptState();
+    if (running) mark();
+    history.replaceState(null, "", "#" + (cur + 1));
+    render();
+  }
+
+  function toggleTimer() {
+    if (finished) { banner("This take is finished. Press Shift+R to reset for a new take.", 6000); return; }
+    if (running) { acc += Date.now() - startedAt; running = false; tick(); }
+    else if (!marks.length) startTake();
+    else { startedAt = Date.now(); running = true; lineStart = Date.now(); tick(); }
+  }
+
+  async function startTake() {
+    startedAt = Date.now(); running = true; mark(); tick();
+    speech.since = Date.now(); speech.gotAny = false; speech.fatal = ""; speech.err = "";
+    setPos(0);
+    if (obs.ready && !obs.recording) {
+      try { await obsReq("StartRecord"); obs.recording = true; drawChip(); banner("Recording started in OBS. Timer is running.", 4000); }
+      catch (e) { banner("OBS could not start recording (" + e.message + "). The timer is running anyway.", 9000); }
+    } else if (!obs.ready) {
+      banner("OBS is not connected. The timer runs, but start recording in OBS yourself.", 9000);
+    }
+  }
+
+  let stopArmedUntil = 0;
+  async function stopTake() {
+    if (!marks.length) { banner("Nothing to stop yet. Press T to start a take.", 4000); return; }
+    if (Date.now() > stopArmedUntil) { stopArmedUntil = Date.now() + 4000; banner("Press S again within 4 seconds to stop recording and save the take log.", 4000); return; }
+    stopArmedUntil = 0;
+    if (running) { acc += Date.now() - startedAt; running = false; }
+    finished = true;
+    let msg = "Take stopped.";
+    if (obs.ready && obs.recording) {
+      try { const r = await obsReq("StopRecord"); obs.recording = false; msg = "Video saved: " + (r.outputPath || "(OBS did not report a path)") + "."; }
+      catch (e) { msg = "OBS could not stop recording (" + e.message + "). Stop it in OBS."; }
+    }
+    drawChip(); tick(); exportLog();
+    banner(msg + " Take log saved to your Downloads folder.", 60000);
+  }
+
+  // ---- OBS WebSocket (v5) ----
+  const OBSCFG = window.OBS_CFG;
+  const obs = { ws: null, ready: false, recording: false, tc: "", next: 0, pend: {} };
+  let bannerTimer = null;
+
+  function banner(text, ms) {
+    const b = $("banner"); b.textContent = text; b.style.display = "block";
+    clearTimeout(bannerTimer); bannerTimer = setTimeout(() => { b.style.display = "none"; }, ms || 5000);
+  }
+
+  function drawChip() {
+    const c = $("obsChip");
+    if (!OBSCFG) { c.textContent = "OBS: not set up"; c.className = ""; }
+    else if (!obs.ready) { c.textContent = "OBS: connecting"; c.className = "warn"; }
+    else if (obs.recording) { c.textContent = "\u25CF REC " + obs.tc; c.className = "rec"; }
+    else { c.textContent = "OBS ready"; c.className = "ok"; }
+  }
+
+  async function sha256b64(s) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+    return btoa(String.fromCharCode.apply(null, new Uint8Array(b)));
+  }
+
+  function obsConnect() {
+    if (!OBSCFG) { drawChip(); return; }
+    let ws;
+    try { ws = new WebSocket(OBSCFG.url); } catch (e) { setTimeout(obsConnect, 3000); return; }
+    obs.ws = ws;
+    ws.onmessage = async (ev) => {
+      const m = JSON.parse(ev.data);
+      if (m.op === 0) {
+        const d = { rpcVersion: 1, eventSubscriptions: 1 };
+        if (m.d.authentication) {
+          const secret = await sha256b64(OBSCFG.password + m.d.authentication.salt);
+          d.authentication = await sha256b64(secret + m.d.authentication.challenge);
+        }
+        ws.send(JSON.stringify({ op: 1, d }));
+      } else if (m.op === 2) { obs.ready = true; obsPoll(); }
+      else if (m.op === 5) { if (m.d && m.d.eventType === "CustomEvent") onKitEvent(m.d.eventData); }
+      else if (m.op === 7) {
+        const p = obs.pend[m.d.requestId];
+        if (p) { delete obs.pend[m.d.requestId]; if (m.d.requestStatus.result) p.res(m.d.responseData || {}); else p.rej(new Error(m.d.requestStatus.comment || "OBS error")); }
+      }
+    };
+    ws.onclose = () => { obs.ready = false; obs.recording = false; drawChip(); setTimeout(obsConnect, 3000); };
+    ws.onerror = () => { /* onclose follows and retries */ };
+  }
+
+  function obsReq(type, data) {
+    return new Promise((res, rej) => {
+      if (!obs.ready) { rej(new Error("OBS not connected")); return; }
+      const id = String(++obs.next);
+      obs.pend[id] = { res, rej };
+      obs.ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data || {} } }));
+      setTimeout(() => { if (obs.pend[id]) { delete obs.pend[id]; rej(new Error("OBS timeout")); } }, 8000);
+    });
+  }
+
+  async function obsPoll() {
+    try { const s = await obsReq("GetRecordStatus"); obs.recording = !!s.outputActive; obs.tc = String(s.outputTimecode || "").split(".")[0]; } catch (e) { /* shown by the chip */ }
+    drawChip();
+  }
+  setInterval(() => { if (obs.ready) obsPoll(); }, 2000);
+
+  function startPause(sec, done) {
+    cancelPause();
+    pauseDone = done || null;
+    let left = sec;
+    $("pauseNum").textContent = left;
+    $("overlay").classList.add("on");
+    pauseTimer = setInterval(() => { left--; if (left <= 0) endPause(); else $("pauseNum").textContent = left; }, 1000);
+  }
+  function cancelPause() { if (pauseTimer) { clearInterval(pauseTimer); pauseTimer = null; } pauseDone = null; $("overlay").classList.remove("on"); }
+  function endPause() { const d = pauseDone; cancelPause(); if (d) d(); }
+
+  // ---- Script following: your voice (Web Speech) first, a timed pace when the mic is unavailable ----
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let st = { items: [], pos: 0, hStart: 0 };
+  let said = -1, lineStart = Date.now(), pauseTimeout = null, testing = false;
+  let followMode = store.get("followMode", "auto");
+  const heardSt = { finals: [], interim: "", text: "" };
+  const speech = { rec: null, fatal: "", err: "", gotAny: false, since: 0, mic: "", netErrors: 0, retryAt: 0 };
+  const lineEls = [];
+  const active = () => (running && !finished) || testing;
+  const heardLen = () => heardSt.finals.length + Follow.heardTokens(heardSt.interim).length;
+
+  function itemsFor(s) {
+    if (s._items) return s._items;
+    if (s.say) s._items = Follow.parseScript(s.say);
+    else if (s.beats && s.beats.length) {
+      // Beats are cues, not sentences: they are stepped with the arrow keys (or a timed pace), never matched to your voice.
+      const per = Math.max(3, Math.round(secondsOf(s) / s.beats.length));
+      s._items = s.beats.map((b) => ({ type: "say", beat: true, text: b, words: b.split(/\s+/).filter(Boolean), tok: [], seconds: per }));
+    } else s._items = [];
+    return s._items;
+  }
+  const beatMode = () => !!(st.items[0] && st.items[0].beat);
+
+  function resetScriptState() {
+    clearTimeout(pauseTimeout);
+    st = { items: itemsFor(slides[cur]), pos: 0, hStart: heardSt.finals.length };
+    said = -1; lineStart = Date.now();
+    enterItem();
+  }
+
+  function buildScript() {
+    const box = $("script"); box.textContent = ""; lineEls.length = 0;
+    st.items.forEach((it) => {
+      const p = document.createElement("p");
+      if (it.type === "pause") { p.className = "pz"; p.textContent = "\u23F8 Pause " + it.sec + " s. Stay silent and look at the lens."; }
+      else { p.className = "ln"; it.spans = it.words.map((w) => { const sp = document.createElement("span"); sp.textContent = w + " "; p.appendChild(sp); return sp; }); }
+      box.appendChild(p); lineEls.push(p);
+    });
+    const e = document.createElement("p"); e.className = "end"; e.textContent = "End of this slide. Go to the next slide."; box.appendChild(e); lineEls.push(e);
+    paintScript(true);
+  }
+
+  function paintScript(scroll) {
+    st.items.forEach((it, i) => {
+      const p = lineEls[i]; if (!p) return;
+      p.classList.toggle("on", i === st.pos); p.classList.toggle("done", i < st.pos);
+      if (it.spans) it.spans.forEach((sp, w) => { sp.className = i === st.pos && w <= said ? "said" : ""; });
+    });
+    const end = lineEls[lineEls.length - 1];
+    if (end) end.classList.toggle("on", st.pos >= st.items.length);
+    if (scroll) { const t = lineEls[Math.min(st.pos, lineEls.length - 1)]; if (t) t.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  }
+
+  function enterItem() {
+    clearTimeout(pauseTimeout);
+    const it = st.items[st.pos];
+    if (!it || it.type !== "pause" || !active() || followMode === "manual") return;
+    if (it.sec >= 2) startPause(it.sec, nextItem);
+    else pauseTimeout = setTimeout(nextItem, it.sec * 1000);
+  }
+  function nextItem() { if (st.items[st.pos] && st.items[st.pos].type === "pause") setPos(st.pos + 1); }
+
+  function setPos(p) {
+    st.pos = Math.max(0, Math.min(st.items.length, p));
+    st.hStart = heardLen(); said = -1; lineStart = Date.now();
+    paintScript(true);
+    enterItem();
+  }
+
+  function stepLine(dir) {
+    let p = st.pos + dir;
+    while (p > 0 && p < st.items.length && st.items[p].type === "pause") p += dir;
+    cancelPause();
+    setPos(p);
+  }
+
+  function advance() {
+    if (!active() || followMode !== "auto" || beatMode()) return;
+    const it = st.items[st.pos];
+    if (!it || it.type !== "say") return;
+    const before = st.pos;
+    const a = Follow.follow(st, heardSt.finals.concat(Follow.heardTokens(heardSt.interim)));
+    const now = st.items[st.pos];
+    said = a && a.lastJ >= 0 && now ? now.tok[a.lastJ].d : -1;
+    if (st.pos !== before) { lineStart = Date.now(); paintScript(true); enterItem(); }
+    else paintScript(false);
+  }
+
+  function onSpeechResult(ev) {
+    speech.netErrors = 0;
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i], t = r[0].transcript;
+      if (t.trim()) speech.gotAny = true;
+      if (r.isFinal) { heardSt.finals.push.apply(heardSt.finals, Follow.heardTokens(t)); heardSt.text = (heardSt.text + " " + t).slice(-300); }
+      else interim += " " + t;
+    }
+    heardSt.interim = interim.trim();
+    drawHeard();
+    advance();
+  }
+
+  function speechStart() {
+    if (speech.rec || Date.now() < speech.retryAt) return;
+    const rec = new SR();
+    rec.lang = "en-US"; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = onSpeechResult;
+    rec.onerror = (ev) => {
+      speech.err = ev.error;
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed" || ev.error === "audio-capture") speech.fatal = ev.error;
+      else if (ev.error === "network") { speech.netErrors++; speech.retryAt = Date.now() + 1500; if (speech.netErrors >= 4) speech.fatal = "network"; }
+    };
+    rec.onend = () => { if (speech.rec === rec) speech.rec = null; };
+    speech.rec = rec;
+    if (!speech.since) speech.since = Date.now();
+    try { rec.start(); } catch (e) { speech.rec = null; speech.err = String(e.message || e); speech.retryAt = Date.now() + 1000; }
+    if (!speech.mic) micLabel();
+  }
+
+  function speechStop() {
+    const r = speech.rec; speech.rec = null;
+    if (r) { r.onend = null; r.onresult = null; r.onerror = null; try { r.abort(); } catch (e) { /* already stopped */ } }
+    heardSt.interim = "";
+  }
+
+  function micLabel() {
+    speech.mic = "checking";
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { speech.mic = "unknown"; return; }
+    navigator.mediaDevices.getUserMedia({ audio: true })
+      .then((s) => { const t = s.getAudioTracks()[0]; speech.mic = t ? t.label : "unknown"; s.getTracks().forEach((x) => x.stop()); drawHeard(); })
+      .catch((e) => { speech.mic = "unavailable"; speech.err = e.name; if (e.name === "NotAllowedError") speech.fatal = "not-allowed"; });
+  }
+
+  const usingTimer = () => followMode === "timed" || (followMode === "auto" && (!SR || !!speech.fatal));
+
+  function followTick() {
+    const wantSpeech = followMode === "auto" && active() && !!SR && !speech.fatal && !beatMode();
+    if (wantSpeech && !speech.rec) speechStart();
+    else if (!wantSpeech && speech.rec) speechStop();
+    drawFollow();
+    if (!active()) return;
+    if (beatMode() ? followMode !== "timed" : !usingTimer()) return;
+    const it = st.items[st.pos];
+    if (it && it.type === "say" && (Date.now() - lineStart) / 1000 >= it.seconds) setPos(st.pos + 1);
+  }
+
+  function drawFollow() {
+    const c = $("followChip"); let t, cls = "";
+    if (followMode === "manual") t = "Follow: manual (\u2193 next line)";
+    else if (beatMode() && followMode === "auto") t = "Beats: press \u2193 for the next beat";
+    else if (!active()) t = "Follow: starts with the take (M tests the mic)";
+    else if (usingTimer()) { t = "Follow: timed pace" + (followMode === "auto" ? " (" + (!SR ? "voice not supported" : "mic: " + speech.fatal) + ")" : ""); cls = "warn"; }
+    else if (!speech.gotAny) { const quiet = speech.since && Date.now() - speech.since > 12000; t = quiet ? "Follow: not hearing you. Check the mic" : "Follow: listening"; cls = quiet ? "warn" : ""; }
+    else { t = "Follow: your voice"; cls = "ok"; }
+    c.textContent = t; c.className = cls;
+  }
+
+  function drawHeard() {
+    const h = $("heard");
+    if (!active() || followMode !== "auto") { h.style.display = "none"; return; }
+    h.style.display = "block";
+    const mic = speech.mic && speech.mic !== "checking" ? speech.mic : "";
+    h.textContent = (mic ? "Mic: " + mic + "   |   " : "") + "Heard: " + (heardSt.text + " " + heardSt.interim).trim().slice(-160);
+  }
+
+  function cycleFollow() {
+    followMode = followMode === "auto" ? "timed" : followMode === "timed" ? "manual" : "auto";
+    store.set("followMode", followMode);
+    speech.fatal = ""; speech.err = ""; speech.netErrors = 0; speech.retryAt = 0; speech.gotAny = false; speech.since = Date.now();
+    speechStop(); lineStart = Date.now();
+    banner(followMode === "auto" ? "Following your voice. Timed pace if the mic is unavailable." : followMode === "timed" ? "Following a timed pace (about 150 words a minute)." : "Manual. Press the down arrow for the next line.", 4000);
+    drawFollow(); drawHeard();
+  }
+
+  function toggleMicTest() {
+    testing = !testing;
+    if (testing) { speech.since = Date.now(); speech.gotAny = false; speech.fatal = ""; speech.err = ""; setPos(0); banner("Mic test on. Read the first line out loud and watch it follow you. Press M to stop.", 6000); }
+    else { speechStop(); banner("Mic test off.", 2500); }
+    drawFollow(); drawHeard();
+  }
+  setInterval(followTick, 250);
+
+  function exportLog() {
+    if (!marks.length) { alert("No take recorded yet. Press T when you start recording."); return; }
+    const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+    const rows = [["slide", "name", "started_at", "time_on_slide", "target"]];
+    marks.forEach((m, i) => {
+      const end = i + 1 < marks.length ? marks[i + 1].ms : elapsed();
+      const sl = slides.find((x) => x.n === m.n);
+      rows.push([m.n, q(m.name), fmt(m.ms), fmt(end - m.ms), fmt(targetOf(sl) * 1000)]);
+    });
+    rows.push(["", q("TOTAL"), "", fmt(elapsed()), fmt(planTotal() * 1000)]);
+    const blob = new Blob([rows.map((r) => r.join(",")).join("\r\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    a.href = URL.createObjectURL(blob);
+    a.download = "take-log-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  function resetAll() {
+    if (!confirm(obs.recording ? "OBS is recording. Stop it and discard this take, reset the timer and go back to slide 1?" : "Reset the timer, the take log and go back to slide 1?")) return;
+    if (obs.recording) { obsReq("StopRecord").then(() => { obs.recording = false; drawChip(); }).catch(() => {}); }
+    cancelPause(); running = false; finished = false; acc = 0; marks = []; cur = 0; testing = false;
+    resetScriptState();
+    document.body.classList.remove("demo"); history.replaceState(null, "", "#1"); render();
+  }
+
+  // ---- Slide sync: scripts\sync.ps1 publishes the slideshow position and the global hotkeys through OBS ----
+  const sync = { n: 0, at: 0 };
+  const syncFresh = () => Date.now() - sync.at < 4500;
+  function drawSync() {
+    const c = $("syncChip");
+    if (syncFresh()) { c.textContent = "Slides synced"; c.className = "ok"; }
+    else { c.textContent = "Slides not synced"; c.className = ""; }
+  }
+  function onKitEvent(d) {
+    if (!d) return;
+    if (d.kit === "slide") {
+      sync.n = d.n; sync.at = Date.now();
+      const i = slides.findIndex((x) => x.n === d.n);
+      if (i >= 0 && i !== cur) go(i);
+      drawSync();
+    } else if (d.kit === "cmd" && "tspd".includes(d.k)) act(d.k);
+  }
+  setInterval(drawSync, 1000);
+
+  // One key table for the keyboard and the global hotkeys. Returns true when the key was handled.
+  function act(k) {
+    const s = slides[cur];
+    if (syncFresh() && ["ArrowRight", "PageDown", "ArrowLeft", "PageUp"].includes(k)) { banner("The prompter follows the slideshow. Change slides there.", 3000); return true; }
+    if (k === "ArrowRight" || k === "PageDown") go(cur + 1);
+    else if (k === "ArrowLeft" || k === "PageUp") go(cur - 1);
+    else if (k === "ArrowDown") stepLine(1);
+    else if (k === "ArrowUp") stepLine(-1);
+    else if (k === "f" || k === "F") cycleFollow();
+    else if (k === "m" || k === "M") toggleMicTest();
+    else if (k === "t" || k === "T") toggleTimer();
+    else if (k === "s" || k === "S") stopTake();
+    else if (k === "p" || k === "P") startPause(s.pause || 3);
+    else if (k === "d" || k === "D") { if (s.demo) document.body.classList.toggle("demo"); }
+    else if (k === "i" || k === "I") { includeDemo = !includeDemo; store.set("includeDemo", includeDemo); render(); }
+    else if (k === "l" || k === "L") exportLog();
+    else if (k === "+" || k === "=") setFont(fontPx + 2);
+    else if (k === "-" || k === "_") setFont(fontPx - 2);
+    else if (k === "h" || k === "H") $("hints").hidden = !$("hints").hidden;
+    else if (k === "R") resetAll();
+    else if (k === "Escape") endPause();
+    else return false;
+    return true;
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (act(ev.key)) ev.preventDefault();
+  });
+
+  setFont(fontPx);
+  drawChip();
+  obsConnect();
+  const fromHash = parseInt(location.hash.replace("#", ""), 10);
+  if (fromHash >= 1 && fromHash <= slides.length) cur = fromHash - 1;
+  resetScriptState();
+  render();
+  setInterval(tick, 250);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Beats prompter talk file",
+  "description": "talk.json describes one presentation. Slide N in this file is slide N of the deck. Everything except slides is optional.",
+  "type": "object",
+  "required": ["slides"],
+  "properties": {
+    "title": { "type": "string", "description": "Shown in the prompter window title." },
+    "capMinutes": { "type": "number", "default": 15, "description": "The clock turns red at this length. Also the budget the plan is checked against." },
+    "wordsPerMinute": { "type": "number", "default": 145, "description": "Speaking pace used to estimate seconds from a script." },
+    "includeDemo": { "type": "boolean", "default": true, "description": "Count demo storyboards in the time plan. The I key toggles this while rehearsing." },
+    "slides": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "Shown in the header. Defaults to Slide N." },
+          "goal": { "type": "string", "description": "One line on what this slide must achieve. Shown dimmed above the script." },
+          "say": { "type": "string", "description": "The script for this slide. Blank lines separate paragraphs. [pause N] is a silent N-second beat with a countdown (default 2). The prompter follows your voice through it." },
+          "beats": { "type": "array", "items": { "type": "string" }, "description": "Cue bullets for a slide you do not script. Stepped with the arrow keys or a timed pace; never matched to your voice. Ignored when say is present." },
+          "cue": { "type": "string", "description": "A delivery note, shown under the script (for example: slow down on the last line)." },
+          "handoff": { "type": "string", "description": "A reminder of how to get to the next slide." },
+          "seconds": { "type": "number", "description": "Target time for this slide. Default: script words at wordsPerMinute plus pauses, or 8 seconds per beat, or 30." },
+          "pause": { "type": "number", "description": "Length of the silent countdown on the P key for this slide. Default 3." },
+          "demo": {
+            "type": "object",
+            "description": "An optional live-demo storyboard, shown with the D key.",
+            "properties": {
+              "seconds": { "type": "number", "description": "Added to this slide's time in the plan." },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "t": { "type": "string", "description": "Time into the demo, for example 0:20." },
+                    "do": { "type": "string", "description": "What to do on screen." },
+                    "say": { "type": "string", "description": "What to say while you do it." }
+                  }
+                }
+              },
+              "fallback": { "type": "string", "description": "What to do if the demo goes wrong." },
+              "prep": { "type": "array", "items": { "type": "string" }, "description": "A checklist to run before you record." }
+            }
+          }
+        }
+      }
+    }
+  }
+}
