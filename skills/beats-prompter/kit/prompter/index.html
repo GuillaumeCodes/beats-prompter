@@ -12,11 +12,11 @@
   header { display: flex; align-items: center; gap: 22px; padding: 10px 20px; background: #08172a; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   .slide { font-size: 22px; font-weight: 700; }
   .slide small { color: var(--dim); font-weight: 400; margin-right: 8px; }
-  .clock { margin-left: auto; display: flex; gap: 22px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .clock { margin-left: auto; display: flex; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; gap: 22px; align-items: baseline; font-variant-numeric: tabular-nums; }
   .clock .big { font-size: 30px; font-weight: 700; }
   .clock .lbl { color: var(--dim); font-size: 13px; text-transform: uppercase; letter-spacing: .08em; margin-right: 6px; }
   .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
-  #startnudge { color: var(--amber); font-size: 14px; animation: blink 1.4s infinite; }
+  #startnudge { color: var(--amber); font-size: 14px; white-space: nowrap; animation: blink 1.4s infinite; }
   #obsChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
   #obsChip.ok { color: var(--ok); border-color: var(--ok); }
   #obsChip.warn { color: var(--warn); border-color: var(--warn); }
