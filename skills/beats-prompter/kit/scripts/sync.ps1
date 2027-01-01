@@ -87,6 +87,7 @@ function Read-KitCommand([long]$Now) {
     } catch { Write-SyncLog "command poll failed: $($_.Exception.Message)"; Disconnect-Obs; return $null }
     $v = if ($r) { $r.slotValue } else { $null }
     $id = if ($v) { [string]$v.id } else { $null }
+    if ($null -eq $r) { return $null }
     if (-not $script:cmdSeen) { $script:cmdId = $id; $script:cmdSeen = $true; return $null }
     if (-not $id -or $id -eq $script:cmdId) { return $null }
     $script:cmdId = $id
