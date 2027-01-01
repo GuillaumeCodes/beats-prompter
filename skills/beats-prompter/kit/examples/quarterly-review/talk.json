@@ -4,6 +4,8 @@
   "capMinutes": 10,
   "wordsPerMinute": 145,
   "includeDemo": true,
+  "autoAdvance": true,
+  "advanceAfter": 1.2,
   "slides": [
     {
       "name": "Welcome",

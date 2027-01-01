@@ -19,6 +19,10 @@ The prompter matches what you say to the script, a sentence at a time. This page
 
 Beats slides are always manual (or timed), because cues are not words you say.
 
+## Auto-advance
+
+When the last line of a slide is matched (and any trailing pause has run out), the prompter waits a moment (`advanceAfter`, 1.2 seconds by default) and moves the slideshow to the next slide. It does this through the slide sync, so it needs the "Slides synced" chip. Demo slides, beats slides, the last slide, manual mode and mic tests never advance on their own, and any arrow key cancels a pending advance. Press **A** to turn it off. See `talk-format.md` for the per-slide switches.
+
 ## Testing it
 
 - Press **M** for a mic test without starting a take. The bar at the bottom shows the microphone's name and what the recognizer heard.

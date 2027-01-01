@@ -22,6 +22,8 @@
 | `capMinutes` | 15 | The clock turns red at this length, and `Build` warns if the plan is longer. |
 | `wordsPerMinute` | 145 | Speaking pace used to turn a script into seconds. Time yourself once and set your real pace. |
 | `includeDemo` | true | Count demo storyboards in the plan. **I** toggles it in the prompter. |
+| `autoAdvance` | true | Move the slideshow on when the last line of a slide is done. Needs slide sync (see below). **A** toggles it in the prompter. |
+| `advanceAfter` | 1.2 | Seconds to wait after the last line before the slide changes. A slide can override it. |
 
 ## Slide fields
 
@@ -35,7 +37,20 @@
 | `handoff` | A reminder of how to get to the next slide. |
 | `seconds` | Target time for the slide. Default: words of `say` at `wordsPerMinute` plus pauses; 8 seconds per beat; or 30. |
 | `pause` | Length of the silent countdown on the **P** key for this slide (default 3). |
+| `advance` | `false` keeps this slide from auto-advancing (a question, a live moment). `true` lets a `beats` slide advance once its last beat is stepped. |
+| `advanceAfter` | Seconds to wait on this slide after its last line. Overrides the talk setting. |
 | `demo` | A live-demo storyboard, shown with **D** (see below). |
+
+## Auto-advance
+
+When the last line of a slide is done, the prompter waits `advanceAfter` seconds (1.2 by default) and moves the PowerPoint slideshow to the next slide. The header chip counts down ("Next slide in 1.2 s") and the end-of-slide line says the slide is about to change.
+
+- It works when the prompter is **synced** to the slideshow (chip "Slides synced"). The prompter asks OBS to hold a "go to slide N" command, and the sync helper carries it out. The command only runs if the slideshow is still on the slide the prompter saw, so a slide you already changed by hand is never skipped.
+- If slides are not synced, only the prompter moves on and it tells you, so you know to change the slide yourself.
+- It only runs during a take, in voice or timed mode. It does not run in manual mode, during a mic test, or on the last slide.
+- A slide with a `demo` never auto-advances while the demo is in the plan (you end a demo yourself). `beats` slides do not auto-advance unless you set `"advance": true`.
+- A trailing `[pause N]` counts: the slide changes after the pause, not before.
+- Stepping with the arrow keys cancels a pending advance. **A** turns the whole feature on or off.
 
 ## Demo storyboard
 

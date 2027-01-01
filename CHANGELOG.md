@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Auto-advance: when the last line of a slide is done, the prompter moves the PowerPoint slideshow to the next slide. Toggle with **A**; `autoAdvance` and `advanceAfter` in `talk.json`, plus per-slide `advance` and `advanceAfter`. Demo slides, beats slides, manual mode and the last slide never advance on their own, and the slideshow must still be on the slide the prompter saw.
+- The sync helper now also carries out commands from the prompter, through one OBS persistent-data slot.
+
 ## 1.0.0
 
 First public release.

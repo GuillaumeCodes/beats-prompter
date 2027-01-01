@@ -9,6 +9,8 @@
     "capMinutes": { "type": "number", "default": 15, "description": "The clock turns red at this length. Also the budget the plan is checked against." },
     "wordsPerMinute": { "type": "number", "default": 145, "description": "Speaking pace used to estimate seconds from a script." },
     "includeDemo": { "type": "boolean", "default": true, "description": "Count demo storyboards in the time plan. The I key toggles this while rehearsing." },
+    "autoAdvance": { "type": "boolean", "default": true, "description": "Move the slideshow on when the last line of a slide is done (needs slide sync). The A key toggles this while rehearsing." },
+    "advanceAfter": { "type": "number", "default": 1.2, "description": "Seconds to wait after the last line before the slide changes. A slide can override it." },
     "slides": {
       "type": "array",
       "minItems": 1,
@@ -23,6 +25,8 @@
           "handoff": { "type": "string", "description": "A reminder of how to get to the next slide." },
           "seconds": { "type": "number", "description": "Target time for this slide. Default: script words at wordsPerMinute plus pauses, or 8 seconds per beat, or 30." },
           "pause": { "type": "number", "description": "Length of the silent countdown on the P key for this slide. Default 3." },
+          "advance": { "type": "boolean", "description": "false keeps this slide from auto-advancing (for a live demo, a question). true makes a beats slide advance when its last beat is stepped. Slides with a demo never auto-advance while the demo is in the plan." },
+          "advanceAfter": { "type": "number", "description": "Seconds to wait on this slide after its last line before the slide changes. Overrides the talk setting." },
           "demo": {
             "type": "object",
             "description": "An optional live-demo storyboard, shown with the D key.",

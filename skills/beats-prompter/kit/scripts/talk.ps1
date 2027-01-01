@@ -162,6 +162,8 @@ function Import-Deck {
             capMinutes     = 15
             wordsPerMinute = 145
             includeDemo    = $true
+            autoAdvance    = $true
+            advanceAfter   = 1.2
             slides         = $slides
         }
         [IO.File]::WriteAllText($TalkPath, ($talk | ConvertTo-Json -Depth 20), (New-Object Text.UTF8Encoding($false)))

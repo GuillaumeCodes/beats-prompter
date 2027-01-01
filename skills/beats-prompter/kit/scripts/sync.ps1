@@ -8,6 +8,10 @@
   (BroadcastCustomEvent), which the prompter already listens to. It never starts PowerPoint
   and never touches the recording by itself.
 
+  It also moves the slideshow when the prompter asks it to (auto-advance): every 150 ms it reads one OBS
+  persistent-data slot, and a new "go to slide N" command is carried out only if the slideshow is still on
+  the slide the prompter saw.
+
   Global hotkeys (work while the slideshow or any other window has focus):
     Ctrl+Alt+T  start take (timer + OBS recording)
     Ctrl+Alt+S  stop take (press twice, same as S S in the prompter)
@@ -41,7 +45,7 @@ $script:nextConnect = 0
 function Connect-Kit([long]$Now) {
     if ($Now -lt $script:nextConnect) { return $false }
     $c = Get-ObsConn
-    if ($c -and (Get-Process -Name obs64 -ErrorAction SilentlyContinue) -and (Connect-Obs $c.url $c.password)) { Write-SyncLog 'connected to OBS'; return $true }
+    if ($c -and (Get-Process -Name obs64 -ErrorAction SilentlyContinue) -and (Connect-Obs $c.url $c.password)) { $script:cmdSeen = $false; Write-SyncLog 'connected to OBS'; return $true }
     $script:nextConnect = $Now + 2000
     return $false
 }
@@ -53,20 +57,59 @@ function Send-Kit([hashtable]$Data, [long]$Now) {
 }
 
 $script:app = $null
-function Get-Position {
+function Get-ShowWindow {
     try {
         if (-not $script:app) { $script:app = New-Object -ComObject PowerPoint.Application }
         $count = $script:app.SlideShowWindows.Count
         for ($i = 1; $i -le $count; $i++) {
             $w = $script:app.SlideShowWindows.Item($i)
-            if ($w.Presentation.Name -eq $deckName) { return @{ n = [int]$w.View.CurrentShowPosition; total = [int]$w.Presentation.Slides.Count } }
+            if ($w.Presentation.Name -eq $deckName) { return $w }
         }
     } catch { $script:app = $null }
     return $null
 }
 
+function Get-Position {
+    $w = Get-ShowWindow
+    if (-not $w) { return $null }
+    try { return @{ n = [int]$w.View.CurrentShowPosition; total = [int]$w.Presentation.Slides.Count } }
+    catch { $script:app = $null; return $null }
+}
+
+# Auto-advance: the prompter stores {id, cmd, n, from} in OBS persistent data (slot kitcmd); this picks up each new id once.
+# The id present when the connection is made is recorded and ignored, so an old command is never replayed.
+$script:cmdId = $null
+$script:cmdSeen = $false
+function Read-KitCommand([long]$Now) {
+    if (-not $script:Obs -and -not (Connect-Kit $Now)) { return $null }
+    try {
+        $r = Invoke-Obs GetPersistentData @{ realm = 'OBS_WEBSOCKET_DATA_REALM_GLOBAL'; slotName = 'kitcmd' } -AllowFail
+    } catch { Write-SyncLog "command poll failed: $($_.Exception.Message)"; Disconnect-Obs; return $null }
+    $v = if ($r) { $r.slotValue } else { $null }
+    $id = if ($v) { [string]$v.id } else { $null }
+    if (-not $script:cmdSeen) { $script:cmdId = $id; $script:cmdSeen = $true; return $null }
+    if (-not $id -or $id -eq $script:cmdId) { return $null }
+    $script:cmdId = $id
+    return $v
+}
+
+function Invoke-ShowCommand($Cmd) {
+    $w = Get-ShowWindow
+    if (-not $w) { Write-SyncLog "command $($Cmd.id) ignored: no slideshow of $deckName is running"; return }
+    try {
+        $total = [int]$w.Presentation.Slides.Count
+        $here = [int]$w.View.CurrentShowPosition
+        $to = [int]$Cmd.n
+        if ($Cmd.cmd -ne 'goto' -or $to -lt 1 -or $to -gt $total) { Write-SyncLog "command $($Cmd.id) ignored: $($Cmd.cmd) $($Cmd.n) is not valid for $total slides"; return }
+        # The slideshow must still be where the prompter saw it, so a slide you already changed by hand is never skipped.
+        if ($Cmd.from -and [int]$Cmd.from -ne $here) { Write-SyncLog "command $($Cmd.id) ignored: slideshow is on slide $here, not $($Cmd.from)"; return }
+        $w.View.GotoSlide($to)
+        Write-SyncLog "auto-advance $here -> $to"
+    } catch { Write-SyncLog "command failed: $($_.Exception.Message)"; $script:app = $null }
+}
+
 $clock = [Diagnostics.Stopwatch]::StartNew()
-$lastPoll = -1000L; $lastSent = -10000L; $lastProc = -10000L; $lastN = 0
+$lastPoll = -1000L; $lastSent = -10000L; $lastProc = -10000L; $lastCmdPoll = -1000L; $lastN = 0
 $pptRunning = $false
 $wasDown = @{}
 
@@ -78,6 +121,12 @@ try {
             $down = (Test-Down 0x11) -and (Test-Down 0x12) -and (Test-Down $chords[$k])
             if ($down -and -not $wasDown[$k]) { [void](Send-Kit @{ kit = 'cmd'; k = $k.ToLower() } $now); Write-SyncLog "hotkey $k" }
             $wasDown[$k] = $down
+        }
+
+        if ($pptRunning -and $now - $lastCmdPoll -ge 150) {
+            $lastCmdPoll = $now
+            $cmd = Read-KitCommand $now
+            if ($cmd) { Invoke-ShowCommand $cmd; $lastPoll = -1000L }
         }
 
         if ($now - $lastPoll -ge 200) {

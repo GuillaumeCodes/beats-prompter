@@ -42,6 +42,9 @@
   #followChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
   #followChip.ok { color: var(--ok); border-color: var(--ok); }
   #followChip.warn { color: var(--warn); border-color: var(--warn); }
+  #advChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  #advChip.ok { color: var(--ok); border-color: var(--ok); }
+  #advChip.warn { color: var(--warn); border-color: var(--warn); }
   #heard { padding: 4px 20px; background: #08172a; color: var(--dim); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #heard b { color: var(--teal); font-weight: 600; }
   .cue, .handoff { color: var(--dim); font-size: calc(var(--fs) * .5); margin: 6px 0; }
@@ -70,6 +73,7 @@
   <div class="clock">
     <span id="syncChip">Slides not synced</span>
     <span id="followChip">Follow: starts with the take</span>
+    <span id="advChip">Auto-advance</span>
     <span id="obsChip">OBS</span>
     <span id="startnudge">Press T to start the take</span>
     <span><span class="lbl">Total</span><span class="big" id="total">0:00</span></span>
@@ -97,7 +101,7 @@
 <div id="heard"></div>
 <footer id="hints">
   <kbd>→</kbd>/<kbd>PgDn</kbd> next slide &nbsp; <kbd>←</kbd>/<kbd>PgUp</kbd> back (the slideshow leads while it runs) &nbsp; <kbd>↓</kbd>/<kbd>↑</kbd> next/previous line &nbsp;
-  <kbd>F</kbd> follow mode: voice, timed, manual &nbsp; <kbd>M</kbd> mic test &nbsp;
+  <kbd>F</kbd> follow mode: voice, timed, manual &nbsp; <kbd>A</kbd> auto-advance slides &nbsp; <kbd>M</kbd> mic test &nbsp;
   <kbd>T</kbd> start take (timer + OBS) / pause timer &nbsp; <kbd>S</kbd><kbd>S</kbd> stop + save &nbsp; <kbd>P</kbd> silent countdown &nbsp; <kbd>D</kbd> demo &nbsp; <kbd>I</kbd> demo in plan &nbsp;
   <kbd>Ctrl+Alt</kbd>+<kbd>T</kbd>/<kbd>S</kbd>/<kbd>P</kbd>/<kbd>D</kbd> same four, from any window &nbsp;
   <kbd>L</kbd> save take log &nbsp; <kbd>+</kbd>/<kbd>-</kbd> size &nbsp; <kbd>Shift+R</kbd> reset &nbsp; <kbd>H</kbd> hide this
@@ -127,6 +131,8 @@
   let cur = 0, running = false, finished = false, startedAt = 0, acc = 0, marks = [], pauseTimer = null, pauseDone = null;
   let includeDemo = store.get("includeDemo", K.includeDemo);
   let fontPx = store.get("fontPx", 30);
+  let autoAdv = store.get("autoAdvance", T.autoAdvance !== false);
+  let advTimer = null, advWatch = null, advSeq = 0;
 
   const fmt = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
   const elapsed = () => acc + (running ? Date.now() - startedAt : 0);
@@ -192,6 +198,7 @@
     i = Math.min(slides.length - 1, Math.max(0, i));
     if (i === cur) return;
     cancelPause();
+    cancelAdvance(); clearTimeout(advWatch);
     document.body.classList.remove("demo");
     cur = i;
     resetScriptState();
@@ -377,6 +384,7 @@
     st.hStart = heardLen(); said = -1; lineStart = Date.now();
     paintScript(true);
     enterItem();
+    checkEnd();
   }
 
   function stepLine(dir) {
@@ -384,6 +392,62 @@
     while (p > 0 && p < st.items.length && st.items[p].type === "pause") p += dir;
     cancelPause();
     setPos(p);
+    cancelAdvance(); // stepping by hand never moves the slide
+  }
+
+  // ---- Auto-advance: when the last line of a slide is done, move the slideshow on ----
+  // The prompter asks OBS to store a command; scripts\sync.ps1 picks it up and moves PowerPoint, then reports the new slide back.
+  const advEnd = () => lineEls[lineEls.length - 1];
+  function advanceDelay(s) { return typeof s.advanceAfter === "number" ? s.advanceAfter : typeof T.advanceAfter === "number" ? T.advanceAfter : 1.2; }
+  function canAutoAdvance() {
+    const s = slides[cur];
+    if (!autoAdv || !running || finished || testing || followMode === "manual") return false;
+    if (cur >= slides.length - 1 || s.advance === false || !st.items.length) return false;
+    if (includeDemo && s.demo) return false;
+    if (beatMode() && s.advance !== true) return false;
+    return true;
+  }
+  function checkEnd() { if (st.pos >= st.items.length) scheduleAdvance(); else cancelAdvance(); }
+  function scheduleAdvance() {
+    if (advTimer || !canAutoAdvance()) return;
+    advTimer = setTimeout(fireAdvance, advanceDelay(slides[cur]) * 1000);
+    const e = advEnd(); if (e) e.textContent = "End of this slide. Moving to the next slide.";
+    drawAdv();
+  }
+  function cancelAdvance() {
+    if (advTimer) { clearTimeout(advTimer); advTimer = null; }
+    const e = advEnd(); if (e) e.textContent = "End of this slide. Go to the next slide.";
+    drawAdv();
+  }
+  function fireAdvance() {
+    advTimer = null;
+    if (!canAutoAdvance() || st.pos < st.items.length) { cancelAdvance(); return; }
+    const from = slides[cur], to = slides[cur + 1];
+    if (syncFresh() && obs.ready) {
+      const id = Date.now() + "-" + (++advSeq);
+      obsReq("SetPersistentData", { realm: "OBS_WEBSOCKET_DATA_REALM_GLOBAL", slotName: "kitcmd", slotValue: { id, cmd: "goto", n: to.n, from: from.n } })
+        .then(() => {
+          clearTimeout(advWatch);
+          advWatch = setTimeout(() => { if (slides[cur] === from) banner("The slideshow did not move. Press the right arrow in PowerPoint.", 7000); }, 3500);
+        })
+        .catch((e) => banner("Could not ask the slideshow to move (" + e.message + "). Press the right arrow in PowerPoint.", 7000));
+    } else {
+      go(cur + 1);
+      banner("Slides are not synced, so only the prompter moved on. Change the slide yourself.", 6000);
+    }
+  }
+  function toggleAuto() {
+    autoAdv = !autoAdv; store.set("autoAdvance", autoAdv);
+    if (autoAdv) checkEnd(); else cancelAdvance();
+    banner(autoAdv ? "Auto-advance on. The slide moves when its script is done." : "Auto-advance off. Move the slides yourself.", 4000);
+    drawAdv();
+  }
+  function drawAdv() {
+    const c = $("advChip");
+    if (!autoAdv) { c.textContent = "Auto-advance: off"; c.className = ""; }
+    else if (advTimer) { c.textContent = "Next slide in " + advanceDelay(slides[cur]) + " s"; c.className = "warn"; }
+    else if (!syncFresh()) { c.textContent = "Auto-advance: on (slides not synced)"; c.className = "warn"; }
+    else { c.textContent = "Auto-advance: on"; c.className = "ok"; }
   }
 
   function advance() {
@@ -394,7 +458,7 @@
     const a = Follow.follow(st, heardSt.finals.concat(Follow.heardTokens(heardSt.interim)));
     const now = st.items[st.pos];
     said = a && a.lastJ >= 0 && now ? now.tok[a.lastJ].d : -1;
-    if (st.pos !== before) { lineStart = Date.now(); paintScript(true); enterItem(); }
+    if (st.pos !== before) { lineStart = Date.now(); paintScript(true); enterItem(); checkEnd(); }
     else paintScript(false);
   }
 
@@ -513,7 +577,7 @@
   function resetAll() {
     if (!confirm(obs.recording ? "OBS is recording. Stop it and discard this take, reset the timer and go back to slide 1?" : "Reset the timer, the take log and go back to slide 1?")) return;
     if (obs.recording) { obsReq("StopRecord").then(() => { obs.recording = false; drawChip(); }).catch(() => {}); }
-    cancelPause(); running = false; finished = false; acc = 0; marks = []; cur = 0; testing = false;
+    cancelPause(); cancelAdvance(); running = false; finished = false; acc = 0; marks = []; cur = 0; testing = false;
     resetScriptState();
     document.body.classList.remove("demo"); history.replaceState(null, "", "#1"); render();
   }
@@ -535,7 +599,7 @@
       drawSync();
     } else if (d.kit === "cmd" && "tspd".includes(d.k)) act(d.k);
   }
-  setInterval(drawSync, 1000);
+  setInterval(() => { drawSync(); drawAdv(); }, 1000);
 
   // One key table for the keyboard and the global hotkeys. Returns true when the key was handled.
   function act(k) {
@@ -546,6 +610,7 @@
     else if (k === "ArrowDown") stepLine(1);
     else if (k === "ArrowUp") stepLine(-1);
     else if (k === "f" || k === "F") cycleFollow();
+    else if (k === "a" || k === "A") toggleAuto();
     else if (k === "m" || k === "M") toggleMicTest();
     else if (k === "t" || k === "T") toggleTimer();
     else if (k === "s" || k === "S") stopTake();
@@ -569,6 +634,7 @@
 
   setFont(fontPx);
   drawChip();
+  drawAdv();
   obsConnect();
   const fromHash = parseInt(location.hash.replace("#", ""), 10);
   if (fromHash >= 1 && fromHash <= slides.length) cur = fromHash - 1;

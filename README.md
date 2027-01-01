@@ -36,6 +36,7 @@ No OBS? The prompter and timer work on their own; change slides with the arrow k
 | `T` / `Ctrl+Alt+T` | Start the take (timer and OBS recording); afterwards pause or resume the timer |
 | `S` `S` / `Ctrl+Alt+S` twice | Stop the take and save the take log |
 | `F` | Follow mode: voice, timed pace, manual |
+| `A` | Auto-advance on or off: the slide changes when its script is done |
 | `M` | Mic test without starting a take |
 | `↓` / `↑` | Next or previous line or beat |
 | `→` / `←` | Next or previous slide (when no slideshow is driving) |
