@@ -17,6 +17,8 @@ Run `kit.ps1 -Action Check` first. It reports what is missing and tells you what
 | `OBS did not answer` | Open OBS, or run `-Action Setup` again. Close OBS completely (tray icon, Exit) first if Setup says OBS was open without the kit settings. |
 | The prompter or demo browser opens on the wrong screen | Set `stage.screen` and `prompter.screen` in `config.json` (numbers from `Check`), or drag the window once. |
 | A yellow bar appears at the top of the prompter | Edge's notice about the `--use-fake-ui-for-media-stream` flag. The prompter is launched with `--test-type`, which hides it. If it still shows, click its X. It is cosmetic and not recorded. |
+| The camera light is on when I am not recording | The kit switches the Camera source off in OBS between takes. Run `-Action Prep` (or `Setup` once) to apply it, and check the **Camera** chip in the prompter header. **C** toggles the camera for a framing check. |
+| The video has a black camera, or no camera, at the start | The camera needs about a second to start. Start takes from the prompter (T or Ctrl+Alt+T), which waits for it. If you start recording in OBS yourself, the camera stays off. |
 | Import gives slide titles like `Slide 3` | The slide has no text to use as a title. Rename it in `talk.json`. |
 | Import says the deck was not found or cannot open it | Check `deckPath` or pass `-Deck`. A deck protected so that PowerPoint cannot open it will not import. |
 | Notification banners still appear while recording | Turn on Do Not Disturb (Win+N). `Finish` restores the banner setting the kit changed. |

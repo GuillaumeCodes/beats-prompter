@@ -38,6 +38,7 @@ No OBS? The prompter and timer work on their own; change slides with the arrow k
 | `F` | Follow mode: voice, timed pace, manual |
 | `A` | Auto-advance on or off: the slide changes when its script is done |
 | `M` | Mic test without starting a take |
+| `C` | Camera check: switch the camera on to check framing, and off again (not while recording) |
 | `↓` / `↑` | Next or previous line or beat |
 | `→` / `←` | Next or previous slide (when no slideshow is driving) |
 | `P` / `Ctrl+Alt+P` | Silent countdown |

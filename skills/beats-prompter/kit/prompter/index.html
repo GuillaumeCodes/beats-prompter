@@ -21,6 +21,9 @@
   #obsChip.ok { color: var(--ok); border-color: var(--ok); }
   #obsChip.warn { color: var(--warn); border-color: var(--warn); }
   #obsChip.rec { color: #fff; background: #b3261e; border-color: #b3261e; font-weight: 700; }
+  #camChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  #camChip.ok { color: var(--ok); border-color: var(--ok); }
+  #camChip.warn { color: var(--warn); border-color: var(--warn); }
   #syncChip, #obsChip { white-space: nowrap; }
   #syncChip { font-size: 14px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--dim); }
   #syncChip.ok { color: var(--ok); border-color: var(--ok); }
@@ -75,6 +78,7 @@
     <span id="followChip">Follow: starts with the take</span>
     <span id="advChip">Auto-advance</span>
     <span id="obsChip">OBS</span>
+    <span id="camChip">Camera</span>
     <span id="startnudge">Press T to start the take</span>
     <span><span class="lbl">Total</span><span class="big" id="total">0:00</span></span>
     <span><span class="lbl">This slide</span><span class="big" id="slideClock">0:00</span><span id="slideTarget" style="color:var(--dim)"></span></span>
@@ -101,7 +105,7 @@
 <div id="heard"></div>
 <footer id="hints">
   <kbd>→</kbd>/<kbd>PgDn</kbd> next slide &nbsp; <kbd>←</kbd>/<kbd>PgUp</kbd> back (the slideshow leads while it runs) &nbsp; <kbd>↓</kbd>/<kbd>↑</kbd> next/previous line &nbsp;
-  <kbd>F</kbd> follow mode: voice, timed, manual &nbsp; <kbd>A</kbd> auto-advance slides &nbsp; <kbd>M</kbd> mic test &nbsp;
+  <kbd>F</kbd> follow mode: voice, timed, manual &nbsp; <kbd>A</kbd> auto-advance slides &nbsp; <kbd>M</kbd> mic test &nbsp; <kbd>C</kbd> camera check &nbsp;
   <kbd>T</kbd> start take (timer + OBS) / pause timer &nbsp; <kbd>S</kbd><kbd>S</kbd> stop + save &nbsp; <kbd>P</kbd> silent countdown &nbsp; <kbd>D</kbd> demo &nbsp; <kbd>I</kbd> demo in plan &nbsp;
   <kbd>Ctrl+Alt</kbd>+<kbd>T</kbd>/<kbd>S</kbd>/<kbd>P</kbd>/<kbd>D</kbd> same four, from any window &nbsp;
   <kbd>L</kbd> save take log &nbsp; <kbd>+</kbd>/<kbd>-</kbd> size &nbsp; <kbd>Shift+R</kbd> reset &nbsp; <kbd>H</kbd> hide this
@@ -214,7 +218,21 @@
     else { startedAt = Date.now(); running = true; lineStart = Date.now(); tick(); }
   }
 
+  let starting = false;
   async function startTake() {
+    if (starting) return;
+    starting = true;
+    try {
+      if (obs.ready && !obs.recording) {
+        banner("Turning the camera on. Starting in a moment...", 3000);
+        await setCamera(true);
+        await new Promise((r) => setTimeout(r, 1500)); // let the camera warm up so the video does not start black
+      }
+      await beginTake();
+    } finally { starting = false; }
+  }
+
+  async function beginTake() {
     startedAt = Date.now(); running = true; mark(); tick();
     speech.since = Date.now(); speech.gotAny = false; speech.fatal = ""; speech.err = "";
     setPos(0);
@@ -238,6 +256,7 @@
       try { const r = await obsReq("StopRecord"); obs.recording = false; msg = "Video saved: " + (r.outputPath || "(OBS did not report a path)") + "."; }
       catch (e) { msg = "OBS could not stop recording (" + e.message + "). Stop it in OBS."; }
     }
+    await setCamera(false);
     drawChip(); tick(); exportLog();
     banner(msg + " Take log saved to your Downloads folder.", 60000);
   }
@@ -304,7 +323,38 @@
     try { const s = await obsReq("GetRecordStatus"); obs.recording = !!s.outputActive; obs.tc = String(s.outputTimecode || "").split(".")[0]; } catch (e) { /* shown by the chip */ }
     drawChip();
   }
-  setInterval(() => { if (obs.ready) obsPoll(); }, 2000);
+  setInterval(() => { if (obs.ready) { obsPoll(); camSync(); } else drawCam(); }, 2000);
+
+  // ---- Camera privacy: the camera is off in OBS until a take starts, and off again when it stops ----
+  const cam = { id: null, on: false };
+  async function camItemId() {
+    if (cam.id === null) cam.id = (await obsReq("GetSceneItemId", { sceneName: "Stage", sourceName: "Camera" })).sceneItemId;
+    return cam.id;
+  }
+  async function camSync() {
+    try { cam.on = !!(await obsReq("GetSceneItemEnabled", { sceneName: "Stage", sceneItemId: await camItemId() })).sceneItemEnabled; }
+    catch (e) { /* no Stage scene or Camera source: the chip says unknown */ }
+    drawCam();
+  }
+  async function setCamera(on) {
+    if (!obs.ready) return false;
+    try {
+      await obsReq("SetSceneItemEnabled", { sceneName: "Stage", sceneItemId: await camItemId(), sceneItemEnabled: on });
+      cam.on = on; drawCam(); return true;
+    } catch (e) { banner("Could not switch the camera " + (on ? "on" : "off") + " (" + e.message + "). Check it in OBS.", 9000); return false; }
+  }
+  function drawCam() {
+    const c = $("camChip");
+    if (!obs.ready) { c.textContent = "Camera: unknown"; c.className = ""; }
+    else if (cam.on) { c.textContent = "Camera: ON"; c.className = "warn"; }
+    else { c.textContent = "Camera: off"; c.className = "ok"; }
+  }
+  async function toggleCamera() {
+    if (obs.recording) { banner("The camera stays on while recording.", 3000); return; }
+    if (!obs.ready) { banner("OBS is not connected.", 3000); return; }
+    const on = !cam.on;
+    if (await setCamera(on)) banner(on ? "Camera on for a framing check. Press C again to turn it off." : "Camera off.", 4000);
+  }
 
   function startPause(sec, done) {
     cancelPause();
@@ -576,7 +626,7 @@
 
   function resetAll() {
     if (!confirm(obs.recording ? "OBS is recording. Stop it and discard this take, reset the timer and go back to slide 1?" : "Reset the timer, the take log and go back to slide 1?")) return;
-    if (obs.recording) { obsReq("StopRecord").then(() => { obs.recording = false; drawChip(); }).catch(() => {}); }
+    if (obs.recording) { obsReq("StopRecord").then(() => { obs.recording = false; drawChip(); }).then(() => setCamera(false)).catch(() => {}); }
     cancelPause(); cancelAdvance(); running = false; finished = false; acc = 0; marks = []; cur = 0; testing = false;
     resetScriptState();
     document.body.classList.remove("demo"); history.replaceState(null, "", "#1"); render();
@@ -612,6 +662,7 @@
     else if (k === "f" || k === "F") cycleFollow();
     else if (k === "a" || k === "A") toggleAuto();
     else if (k === "m" || k === "M") toggleMicTest();
+    else if (k === "c" || k === "C") toggleCamera();
     else if (k === "t" || k === "T") toggleTimer();
     else if (k === "s" || k === "S") stopTake();
     else if (k === "p" || k === "P") startPause(s.pause || 3);

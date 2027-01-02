@@ -189,6 +189,21 @@ function Set-ObsCameraBlur([bool]$Enabled) {
     return $true
 }
 
+function Set-ObsCameraActive([bool]$Active) {
+    # The scene item for the camera is switched off between takes. OBS only opens the camera device while it is showing.
+    $scene = 'Stage'
+    $item = Invoke-Obs GetSceneItemId @{ sceneName = $scene; sourceName = 'Camera' } -AllowFail
+    if ($null -eq $item) { return $false }
+    [void](Invoke-Obs SetSceneItemEnabled @{ sceneName = $scene; sceneItemId = $item.sceneItemId; sceneItemEnabled = $Active })
+    return $true
+}
+
+function Initialize-ObsCameraPrivacy {
+    # "Deactivate when not showing" releases the camera when it is hidden, so its light is off until a take starts.
+    [void](Invoke-Obs SetInputSettings @{ inputName = 'Camera'; inputSettings = @{ deactivate_when_not_showing = $true }; overlay = $true } -AllowFail)
+    return (Set-ObsCameraActive $false)
+}
+
 function Initialize-ObsSetup {
     param($StageScreen)
     $o = $cfg.obs
@@ -239,7 +254,7 @@ function Initialize-ObsSetup {
     if ($have -notcontains $camName) { [void](Invoke-Obs CreateInput @{ sceneName = $scene; inputName = $camName; inputKind = 'dshow_input'; inputSettings = @{}; sceneItemEnabled = $true }) }
     $cams = (Invoke-Obs GetInputPropertiesListPropertyItems @{ inputName = $camName; propertyName = 'video_device_id' }).propertyItems
     $cam = Find-ObsItem $cams $cfg.devices.cameraContains
-    if ($cam) { [void](Invoke-Obs SetInputSettings @{ inputName = $camName; inputSettings = @{ video_device_id = $cam.itemValue }; overlay = $true }); Show-Result ok 'Camera' $cam.itemName }
+    if ($cam) { [void](Invoke-Obs SetInputSettings @{ inputName = $camName; inputSettings = @{ video_device_id = $cam.itemValue; deactivate_when_not_showing = $true }; overlay = $true }); Show-Result ok 'Camera' $cam.itemName }
     else { Show-Result warn "No OBS camera matching '$($cfg.devices.cameraContains)'" (($cams | ForEach-Object { $_.itemName }) -join '; ') }
 
     # Microphone: reuse the default Mic/Aux input when OBS created one, otherwise add one.
@@ -276,6 +291,7 @@ function Initialize-ObsSetup {
     $camId = (Invoke-Obs GetSceneItemId @{ sceneName = $scene; sourceName = $camName }).sceneItemId
     [void](Invoke-Obs SetSceneItemTransform @{ sceneName = $scene; sceneItemId = $camId; sceneItemTransform = @{ positionX = 1440; positionY = 135; alignment = 5; boundsType = 'OBS_BOUNDS_SCALE_INNER'; boundsAlignment = 0; boundsWidth = 480; boundsHeight = 270 } })
     Show-Result ok "Scene '$scene'" 'slides on the left, camera in a column on the right, nothing overlaps'
+    if (Initialize-ObsCameraPrivacy) { Show-Result ok 'Camera off until a take starts' 'it switches on when the take starts and off when it stops' }
     if ($cfg.camera.backgroundBlur) {
         if (Set-ObsCameraBlur $true) { Show-Result ok 'Camera background blur on' 'AI person segmentation (OBS Background Removal plugin)' }
         else { Show-Result warn 'Background blur not applied' 'The OBS Background Removal plugin is not loaded. Close OBS completely and run Setup again' }

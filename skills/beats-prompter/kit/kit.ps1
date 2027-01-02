@@ -305,6 +305,7 @@ function Start-ObsReady {
             if (Set-ObsCameraBlur $true) { Show-Result ok 'Camera background blur on' 'AI effect; turn off with the task "Kit: Camera blur off"' }
             else { Show-Result warn 'Background blur is on in config.json but the plugin is not loaded' 'Run Setup, then restart OBS' }
         } else { [void](Set-ObsCameraBlur $false) }
+        if (Initialize-ObsCameraPrivacy) { Show-Result ok 'Camera is off' 'it switches on when the take starts, and off when it stops' }
     } else { Show-Result warn 'OBS has no Stage scene' 'Run Setup again'; return $false }
     return $true
 }
@@ -393,9 +394,12 @@ function Invoke-Test {
     if (-not $conn) { throw 'Run Setup first.' }
     if (-not (Start-ObsReady)) { exit 1 }
     Write-Host 'Recording 6 seconds. Say a few words and look at the camera...' -ForegroundColor Cyan
+    [void](Set-ObsCameraActive $true)
+    Start-Sleep -Seconds 2
     [void](Invoke-Obs StartRecord)
     Start-Sleep -Seconds 6
     $res = Invoke-Obs StopRecord
+    [void](Set-ObsCameraActive $false)
     Start-Sleep -Seconds 2
     $path = $res.outputPath
     if ($path -and (Test-Path $path) -and (Get-Item $path).Length -gt 0) {
@@ -411,6 +415,7 @@ function Invoke-Finish {
     if ($conn -and (Get-Process -Name obs64 -ErrorAction SilentlyContinue) -and (Connect-Obs $conn.url $conn.password)) {
         $st = Get-ObsRecordingState
         if ($st.outputActive) { $r = Invoke-Obs StopRecord; Show-Result ok 'Recording stopped' $r.outputPath } else { Show-Result ok 'No recording running' }
+        if (Set-ObsCameraActive $false) { Show-Result ok 'Camera off' }
         Disconnect-Obs
     }
     Disable-Quiet
