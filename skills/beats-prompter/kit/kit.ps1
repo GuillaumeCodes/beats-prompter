@@ -263,7 +263,7 @@ function Start-Prompter {
     }
     $hwnd = Find-EdgeWindow $profile 1
     if ($hwnd -eq [IntPtr]::Zero) {
-        Start-Process -FilePath $edge -ArgumentList @("--user-data-dir=`"$profile`"", "--app=$(([System.Uri]$page).AbsoluteUri)", '--no-first-run', '--no-default-browser-check', '--use-fake-ui-for-media-stream')
+        Start-Process -FilePath $edge -ArgumentList @("--user-data-dir=`"$profile`"", "--app=$(([System.Uri]$page).AbsoluteUri)", '--no-first-run', '--no-default-browser-check', '--use-fake-ui-for-media-stream', '--test-type')
         $hwnd = Find-EdgeWindow $profile
     }
     if ($hwnd -ne [IntPtr]::Zero) {
